@@ -1,0 +1,40 @@
+approval_policy = "on-request"
+approvals_reviewer = "user"
+default_permissions = "eventtide"
+
+[permissions.eventtide]
+extends = ":workspace"
+
+[permissions.eventtide.filesystem]
+":tmpdir" = "deny"
+":slash_tmp" = "deny"
+"~/.ssh" = "deny"
+glob_scan_max_depth = 4
+
+[permissions.eventtide.filesystem.":workspace_roots"]
+"**/.env" = "deny"
+"**/.env.*" = "deny"
+".env.example" = "read"
+"backend/.env.example" = "read"
+"**/*.pem" = "deny"
+"**/*.key" = "deny"
+"**/*.ppk" = "deny"
+"**/id_rsa" = "deny"
+"**/id_ed25519" = "deny"
+
+[windows]
+sandbox = "elevated"
+
+[mcp_servers.playwright]
+command = "cmd.exe"
+args = ["/c", "npx", "-y", "@playwright/mcp@0.0.86", "--headless", "--browser", "chromium", "--isolated"]
+startup_timeout_sec = 60
+
+[mcp_servers.playwright.tools.browser_tabs]
+approval_mode = "approve"
+
+[mcp_servers.playwright.tools.browser_navigate]
+approval_mode = "approve"
+
+[mcp_servers.playwright.tools.browser_run_code_unsafe]
+approval_mode = "approve"

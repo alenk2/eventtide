@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "^apply_patch$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .codex/lint-after-edit.mjs",
+            "timeout": 90,
+            "statusMessage": "Preverjam spremenjeno izvorno kodo"
+          }
+        ]
+      }
+    ]
+  }
+}
