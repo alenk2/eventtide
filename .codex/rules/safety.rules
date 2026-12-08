@@ -1,0 +1,16 @@
+prefix_rule(
+    pattern = [["rm", "rm.exe"], ["-rf", "-fr"]],
+    decision = "forbidden",
+)
+prefix_rule(
+    pattern = [["git", "git.exe"], "reset", "--hard"],
+    decision = "forbidden",
+)
+prefix_rule(
+    pattern = [["git", "git.exe"], "push", ["--force", "-f", "--force-with-lease"]],
+    decision = "forbidden",
+)
+prefix_rule(
+    pattern = [["git", "git.exe"], "push", "origin", ["--force", "-f", "--force-with-lease"]],
+    decision = "forbidden",
+)

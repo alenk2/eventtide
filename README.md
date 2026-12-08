@@ -255,6 +255,31 @@ Vejo `main` ščiti obvezen pull request brez zahtevanih odobritev. Force push i
 
 Razvoj spremljamo na tabli **EventTide – MVP** s stolpci **To Do**, **Doing** in **Done**. Implementirane funkcionalnosti preverjamo glede na sprejemne kriterije v dokumentaciji.
 
+## Agentno programiranje
+
+Za delo na projektu uporabljamo Codex CLI 0.174.0. Z nameščenima Node.js 24 in npm v terminalu iz korena repozitorija izvedi:
+
+```bash
+npm install -g @openai/codex@0.174.0
+codex --version
+codex
+```
+
+Ob prvem zagonu se prijavi po navodilih CLI. Po pregledu projektne konfiguracije označi repozitorij kot zaupanja vreden. [Codex CLI 0.174.0 na npm](https://www.npmjs.com/package/@openai/codex/v/0.174.0)
+
+[AGENTS.md](AGENTS.md) določa strukturo projekta, konvencije, obvezni lint in teste obeh paketov ter spremembe, ki zahtevajo izrecno potrditev. Projekt ima dva skilla:
+
+- [`add-frontend-feature`](.agents/skills/add-frontend-feature/SKILL.md) vodi spremembe Reactovih pogledov, uporabo API-ja ter preverjanje komponent in uporabniških tokov.
+- [`add-api-endpoint`](.agents/skills/add-api-endpoint/SKILL.md) vodi spremembe poti Express, preverjanje dostopa in vhodnih podatkov, parametrizirane poizvedbe ter teste API-ja.
+
+[Projektna konfiguracija](.codex/config.toml) uporablja profil `eventtide`, ki omeji pisanje na delovno območje projekta. Zagon zunaj peskovnika zahteva uporabniško odobritev prek politike `on-request`. Za Windows je nastavljen peskovnik `elevated`. Profil omejuje dostop do začasnih map, `~/.ssh`, datotek okolja in pogostih oblik zasebnih ključev, vzorčni datoteki okolja pa sta namenjeni branju. Ujemanje globov na Windows in Linuxu se določi ob zagonu procesa do globine 4. Za nove datoteke je zato potreben nov proces v peskovniku. [Pravila ukazov](.codex/rules/safety.rules) zavrnejo določene predpone za rekurzivni prisilni izbris, `git reset --hard` in prisilni push pri presoji zagona zunaj peskovnika. Pokritost je omejena na zapisane oblike in vrstni red argumentov.
+
+V CLI odpri `/hooks`, preglej projektni hook in potrdi zaupanje. [`PostToolUse`](.codex/hooks.json) se ujema s klici `apply_patch` in zažene [skripto](.codex/lint-after-edit.mjs), ki iz popravka prepozna poti pod `frontend/src/` in `backend/src/` ter izvede lint prizadetih paketov. Za spremembe prek terminala lint zaženi ročno. Obvezna preverjanja obeh paketov so navedena v [AGENTS.md](AGENTS.md). [Navodila za hooke v Codex CLI](https://learn.chatgpt.com/docs/hooks)
+
+Playwright MCP je nastavljen v [`.codex/config.toml`](.codex/config.toml). Na Windows se prek `cmd.exe` zažene `npx -y @playwright/mcp@0.0.86 --headless --browser chromium --isolated`. Za odpiranje naslovov, upravljanje zavihkov in izvajanje kode prek `browser_run_code_unsafe` je nastavljena odobritev. V novi seji z `/mcp` preveri povezavo s strežnikom `playwright`. Če Chromium manjka, uporabi njegovo orodje `browser_install` in ponovi odpiranje strani. Aplikacijo zaženi po navodilih za lokalni zagon in v brskalniku MCP odpri `http://localhost:5173`.
+
+Ohranjanje filtrov javnega kataloga v URL-ju opisujejo [specifikacija](docs/specs/001-filtri-kataloga/spec.md), [načrt](docs/specs/001-filtri-kataloga/plan.md) in [naloge](docs/specs/001-filtri-kataloga/tasks.md). V nalogah so kot opravljeni zabeleženi lint in testi obeh paketov ter preizkus filtrov s Playwright MCP, vključno z osvežitvijo, odpiranjem deljene povezave in čiščenjem filtrov. Samodejni zagon hooka je bil neposredno potrjen z dodajanjem in odstranitvijo začasnega komentarja v `frontend/src/JavniDogodki.jsx` prek `apply_patch`. Lint frontenda je uspel ob obeh klicih, kontrolna vsota datoteke pa je bila po odstranitvi komentarja enaka začetni.
+
 ## Trenutno stanje
 
 Funkcionalnosti MVP so implementirane. Preverjen je bil celoten potek od objave dogodka do prijave, čakalnega seznama, odpovedi, evidentiranja prisotnosti in umika iz objave. Preverjena sta bila tudi lokalni zagon iz svežega klona z ločeno bazo in prijava novega administratorja.

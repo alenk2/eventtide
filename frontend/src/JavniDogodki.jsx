@@ -2,6 +2,41 @@ import { useEffect, useRef, useState } from "react";
 import Icon from "./Icon.jsx";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
+const IMENA_FILTROV = ["iskanje", "kategorija_id", "datum"];
+
+function preberiFiltre(parametri) {
+  const filtri = { iskanje: "", kategorija_id: "", datum: "" };
+
+  for (const ime of IMENA_FILTROV) {
+    const vrednosti = parametri.getAll(ime);
+    if (vrednosti.length !== 1) continue;
+
+    const vrednost = vrednosti[0];
+    if (ime === "iskanje") {
+      const niz = vrednost.trim();
+      if (niz.length <= 200 && !niz.includes("\0")) filtri.iskanje = niz;
+    } else if (ime === "kategorija_id") {
+      if (/^[1-9]\d*$/.test(vrednost) && Number(vrednost) <= 2147483647) {
+        filtri.kategorija_id = vrednost;
+      }
+    } else if (/^[1-9]\d{3}-\d{2}-\d{2}$/.test(vrednost)) {
+      const dan = new Date(`${vrednost}T00:00:00Z`);
+      if (Number.isFinite(dan.getTime()) && dan.toISOString().slice(0, 10) === vrednost) {
+        filtri.datum = vrednost;
+      }
+    }
+  }
+
+  return filtri;
+}
+
+function parametriFiltrov(filtri) {
+  const parametri = new URLSearchParams();
+  for (const ime of IMENA_FILTROV) {
+    if (filtri[ime]) parametri.set(ime, filtri[ime]);
+  }
+  return parametri;
+}
 
 const oblikovalnikDatuma = new Intl.DateTimeFormat("sl-SI", {
   dateStyle: "medium",
@@ -118,16 +153,31 @@ function PrijavaNaDogodek({ dogodek, poPrijavi, uporabnik }) {
 
 export default function JavniDogodki({ aktiven, uporabnik }) {
   const dialog = useRef(null);
-  const [filtri, nastaviFiltre] = useState("");
+  const zadnjaPoizvedba = useRef(window.location.search);
+  const [uporabljeniFiltri, nastaviUporabljeneFiltre] = useState(() =>
+    preberiFiltre(new URLSearchParams(window.location.search)),
+  );
+  const [obrazec, nastaviObrazec] = useState(uporabljeniFiltri);
   const [izbraniId, nastaviIzbraniId] = useState(null);
   const [osvezitev, nastaviOsvezitev] = useState(0);
 
+  const izbor = useJavniApi("/api/kategorije", osvezitev, aktiven);
+  const kategorije = izbor?.podatki?.kategorije ?? [];
+
+  function veljavnaKategorija(id) {
+    return kategorije.some((kategorija) => String(kategorija.id) === id) ? id : "";
+  }
+
+  const filtri = parametriFiltrov({
+    ...uporabljeniFiltri,
+    kategorija_id: veljavnaKategorija(uporabljeniFiltri.kategorija_id),
+  }).toString();
+  const cakaKategorijo = Boolean(uporabljeniFiltri.kategorija_id && !izbor);
   const seznam = useJavniApi(
-    `/api/dogodki${filtri ? `?${filtri}` : ""}`,
+    cakaKategorijo ? null : `/api/dogodki${filtri ? `?${filtri}` : ""}`,
     osvezitev,
     aktiven,
   );
-  const izbor = useJavniApi("/api/kategorije", osvezitev, aktiven);
   const podrobnosti = useJavniApi(
     izbraniId === null ? null : `/api/dogodki/${izbraniId}`,
     osvezitev,
@@ -138,20 +188,55 @@ export default function JavniDogodki({ aktiven, uporabnik }) {
   useEffect(() => {
     const okno = dialog.current;
     if (aktiven && izbraniId !== null && !okno.open) okno.showModal();
-    if (!aktiven && okno.open) okno.close();
+    if ((!aktiven || izbraniId === null) && okno.open) okno.close();
   }, [aktiven, izbraniId]);
+
+  useEffect(() => {
+    function obnoviFiltre() {
+      const poizvedba = window.location.search;
+      if (poizvedba === zadnjaPoizvedba.current) return;
+
+      zadnjaPoizvedba.current = poizvedba;
+      const obnovljeni = preberiFiltre(new URLSearchParams(poizvedba));
+      nastaviObrazec(obnovljeni);
+      nastaviUporabljeneFiltre(obnovljeni);
+      nastaviIzbraniId(null);
+    }
+
+    window.addEventListener("popstate", obnoviFiltre);
+    return () => window.removeEventListener("popstate", obnoviFiltre);
+  }, []);
+
+  function spremeniPolje(event) {
+    const { name, value } = event.currentTarget;
+    nastaviObrazec((prejsnji) => ({ ...prejsnji, [name]: value }));
+  }
+
+  function uporabiFiltre(parametri) {
+    const noviFiltri = preberiFiltre(parametri);
+    noviFiltri.kategorija_id = veljavnaKategorija(noviFiltri.kategorija_id);
+
+    const url = new URL(window.location.href);
+    for (const ime of IMENA_FILTROV) url.searchParams.delete(ime);
+    for (const [ime, vrednost] of parametriFiltrov(noviFiltri)) {
+      url.searchParams.set(ime, vrednost);
+    }
+    window.history.replaceState(window.history.state, "", url);
+    zadnjaPoizvedba.current = url.search;
+
+    nastaviObrazec(noviFiltri);
+    nastaviUporabljeneFiltre(noviFiltri);
+    nastaviIzbraniId(null);
+  }
 
   function poisci(event) {
     event.preventDefault();
-    const parametri = new URLSearchParams();
+    uporabiFiltre(new FormData(event.currentTarget));
+  }
 
-    for (const [ime, vrednost] of new FormData(event.currentTarget)) {
-      const vnos = vrednost.trim();
-      if (vnos) parametri.set(ime, vnos);
-    }
-
-    nastaviIzbraniId(null);
-    nastaviFiltre(parametri.toString());
+  function pocistiFiltre(event) {
+    event.preventDefault();
+    uporabiFiltre(new URLSearchParams());
   }
 
   return (
@@ -162,18 +247,20 @@ export default function JavniDogodki({ aktiven, uporabnik }) {
         {seznam?.podatki && <output className="count">{seznam.podatki.dogodki.length} <span>v prikazu</span></output>}
       </div>
 
-      <form className="filters" onSubmit={poisci}>
+      <form className="filters" onSubmit={poisci} onReset={pocistiFiltre}>
         <label>
           Iskanje
           <span className="search-field"><Icon name="search" />
-            <input name="iskanje" type="search" placeholder="Vnesi naslov dogodka" maxLength={200} />
+            <input name="iskanje" type="search" placeholder="Vnesi naslov dogodka" maxLength={200}
+              value={obrazec.iskanje} onChange={spremeniPolje} />
           </span>
         </label>{" "}
         <label>
           Kategorija{" "}
-          <select name="kategorija_id" disabled={!izbor?.podatki}>
+          <select name="kategorija_id" disabled={!izbor?.podatki}
+            value={veljavnaKategorija(obrazec.kategorija_id)} onChange={spremeniPolje}>
             <option value="">{izbor?.napaka ? "Kategorije niso na voljo" : "Vse kategorije"}</option>
-            {izbor?.podatki?.kategorije.map((kategorija) => (
+            {kategorije.map((kategorija) => (
               <option key={kategorija.id} value={kategorija.id}>
                 {kategorija.naziv}
               </option>
@@ -181,19 +268,10 @@ export default function JavniDogodki({ aktiven, uporabnik }) {
           </select>
         </label>{" "}
         <label>
-          Datum začetka <input name="datum" type="date" />
+          Datum začetka <input name="datum" type="date" value={obrazec.datum} onChange={spremeniPolje} />
         </label>{" "}
         <button className="primary" type="submit">Poišči <Icon name="arrow" /></button>{" "}
-        <button
-          className="quiet"
-          type="reset"
-          onClick={() => {
-            nastaviFiltre("");
-            nastaviIzbraniId(null);
-          }}
-        >
-          Počisti filtre
-        </button>
+        <button className="quiet" type="reset">Počisti filtre</button>
       </form>
 
       {izbor?.napaka && !seznam?.napaka && <p role="alert">{izbor.napaka}</p>}
