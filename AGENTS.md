@@ -58,6 +58,18 @@ CI uporablja `npm run test:coverage --prefix frontend` in
 `npm run test:coverage --prefix backend`. Obstoječi testi v CI tečejo brez
 storitve PostgreSQL.
 
+### Testi brez datotek okolja v peskovniku
+
+Če se `npm test` ustavi pred zagonom testov, ker peskovnik zavrne branje zaščitene datoteke okolja (npr. `EPERM` pri `.env.local`), uporabi spodnji postopek za celoten nabor Vitest, če testi teh datotek ne potrebujejo. Vsak sklop izvedi v ločenem procesu PowerShell z navedeno delovno mapo.
+```powershell
+# Delovna mapa: frontend/
+node --input-type=module -e 'import { startVitest } from ''vitest/node''; await startVitest([], { watch: false }, { envDir: false });'
+# Delovna mapa: backend/
+$env:DOTENV_CONFIG_PATH = "tests/nonexistent-test-env"
+node --input-type=module -e 'import { startVitest } from ''vitest/node''; await startVitest([], { watch: false }, { envDir: false });'
+```
+Pot `tests/nonexistent-test-env` mora ostati neobstoječa, da backendov `dotenv` preskoči branje datoteke okolja. Ne zahtevaj dodatnih dovoljenj za branje zaščitenih datotek. V poročilu navedi blokirani privzeti ukaz in razlog ter ločeno rezultat nadomestnega zagona s številom uspešnih, neuspešnih in preskočenih testov. Merila posamezne naloge upoštevaj, kot so zapisana.
+
 ## Preverjanje uporabniškega vmesnika s Playwright MCP
 
 Playwright MCP omogoča Codexu, da v brskalniku pregleda vmesnik in

@@ -30,6 +30,7 @@ async function zahteva(pot, options = {}) {
 
 function SeznamPrijav({ dogodekId }) {
   const [prijave, nastaviPrijave] = useState(null);
+  const [iskanje, nastaviIskanje] = useState("");
   const [napaka, nastaviNapako] = useState("");
   const [sporocilo, nastaviSporocilo] = useState("");
   const [shranjevanje, nastaviShranjevanje] = useState(false);
@@ -73,6 +74,11 @@ function SeznamPrijav({ dogodekId }) {
     }
   }
 
+  const niz = iskanje.trim().toLowerCase();
+  const prikazanePrijave = niz
+    ? prijave?.filter((prijava) => prijava.ime.toLowerCase().includes(niz))
+    : prijave;
+
   return (
     <div>
       {napaka && <p role="alert">{napaka}</p>}
@@ -81,8 +87,22 @@ function SeznamPrijav({ dogodekId }) {
       {prijave?.length === 0 && <p>Za ta dogodek še ni prijav.</p>}
 
       {prijave?.length > 0 && (
+        <label>
+          Išči po imenu ali priimku
+          <input
+            type="search"
+            value={iskanje}
+            onChange={(event) => nastaviIskanje(event.target.value)}
+          />
+        </label>
+      )}
+      {prijave?.length > 0 && prikazanePrijave.length === 0 && (
+        <p role="status">Ni zadetkov.</p>
+      )}
+
+      {prikazanePrijave?.length > 0 && (
         <ul>
-          {prijave.map((prijava) => (
+          {prikazanePrijave.map((prijava) => (
             <li key={prijava.id}>
               {prijava.ime} · {STATUSI[prijava.status]} ·{" "}
               {prijava.status === "potrjena" ? (

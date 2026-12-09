@@ -33,3 +33,4 @@ description: Dodaj ali razširi uporabniško funkcionalnost v React frontendu pr
    `npm test --prefix frontend` ter ustrezna ukaza za backend, kot
    določa `AGENTS.md`. Pri spremembi prikaza preveri še potek v brskalniku
    pri ozkem in širokem prikazu ter v ustrezni uporabniški vlogi.
+Če peskovnik prepreči branje datotek okolja pri izvajanju testov, uporabi nadomestni postopek iz AGENTS.md in ločeno poročaj o rezultatih privzetega in nadomestnega zagona.
