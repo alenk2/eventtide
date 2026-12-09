@@ -38,3 +38,15 @@ approval_mode = "approve"
 
 [mcp_servers.playwright.tools.browser_run_code_unsafe]
 approval_mode = "approve"
+
+[mcp_servers.eventtide]
+command = "node"
+args = ["--env-file=mcp-server/.env", "mcp-server/dist/index.js"]
+startup_timeout_sec = 30
+
+[mcp_servers.eventtide.env]
+EVENTTIDE_API_URL = "http://localhost:3001"
+EVENTTIDE_ORIGIN = "http://localhost:5173"
+
+[mcp_servers.eventtide.tools.register_for_event]
+approval_mode = "approve"
